@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>First-Year Deadline Hub</title>
+<style>
+/* VOICE: calm, useful, a student notice board
+   IDEA: a single pinned notice board replacing five inboxes
+   PICTURE: the live list of what is due next, with countdowns
+   COLOUR+TYPE: white paper, ink, one red "due soon" accent; Inter
+   LAYOUT: modest title, filters, then the list as the main picture */
+:root{color-scheme:light dark;--bg:light-dark(#fafaf7,#121212);--card:light-dark(#fff,#1c1c1c);--ink:light-dark(#151515,#eee);--muted:light-dark(#666,#aaa);--line:light-dark(#e4e2dc,#2c2c2c);--red:#d92d20;--amber:#c27803;--green:#1f7a4d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",Inter,Arial,sans-serif}
+header{padding:28px max(5vw,16px) 8px;max-width:900px;margin:0 auto}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 6px}
+.sub{color:var(--muted);margin:0}
+.wrap{max-width:900px;margin:0 auto;padding:12px max(5vw,16px) 40px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+.filters button{min-height:40px;padding:6px 14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.item{display:grid;grid-template-columns:110px 1fr;gap:16px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+.item.soon{border-left-color:var(--red)}.item.week{border-left-color:var(--amber)}.item.later{border-left-color:var(--green)}.item.past{opacity:.5}
+.when b{display:block;font-size:20px;white-space:nowrap}
+.when span{font-size:13px;color:var(--muted)}
+.count{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line)}
+.soon .count{background:var(--red);color:#fff}
+h3{margin:0 0 4px;font-size:17px}
+.meta{font-size:14px;color:var(--muted);margin:0 0 8px}
+ul{margin:0;padding-left:18px;font-size:14px}
+.tag{font-size:12px;font-weight:700;text-transform:none;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;margin-top:20px}
+@media(max-width:600px){.item{grid-template-columns:1fr;gap:6px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>First-Year Deadline Hub</h1>
+  <p class="sub">B.Tech CSE, Semester 1 (2026–27). Every viva, lab exam and deadline in one place, with what to bring.</p>
+</header>
+<main class="wrap">
+  <div class="filters" id="filters"></div>
+  <div id="list"></div>
+  <p class="note">Collected from official faculty emails (20–30 Nov 2026). Exam dates are as shared with students; always confirm your own batch slot in the original email. Built by Lakshya Taneja (S26CSEU1613) for the BU100 SDG Action Lab.</p>
+</main>
+<script>
+{
+const items=[
+ {d:"2026-11-30",t:"23:59",s:"Python",title:"Submit Springboard Python certificate",where:"Google Form (link in Dr. Kapil Sharma's email)",bring:["PDF named with your roll number, e.g. S26CSEU0001.pdf","Certificate must show your marks"]},
+ {d:"2026-11-30",end:"2026-12-04",t:"Lab slot",s:"ECE",title:"ECE end-term lab exam (2026EECE110)",where:"Your regular ECE lab, in your own lab slot",bring:["University ID card","Graph sheets","Lab file: submit it as you enter","No phones or bags; 1 hour; 10 marks"]},
+ {d:"2026-12-01",t:"From 09:30",s:"Web Dev",title:"Web Dev certification + mini-project viva",where:"P2-CUB-004 (check your group's slot in the email)",bring:["Laptop (no mobile demos)","Working website, source code, project report","Course completion certificate","Report 10 minutes early"]},
+ {d:"2026-12-01",t:"14:00–16:00",s:"Python",title:"Python (CSAE100) project presentation + viva",where:"M210, M block 2nd floor (moved from M203)",bring:["Working code","PPT: title, relevance, your contribution","Project report with experiential activity uploaded","5 min demo + 3 min viva"]},
+ {d:"2026-12-10",t:"Exam",s:"Calculus",title:"Calculus end-term exam",where:"See exam schedule",bring:["Admit card / ID"]},
+ {d:"2026-12-14",t:"Exam",s:"ECE",title:"ECE end-term exam",where:"See exam schedule",bring:["Admit card / ID"]},
+ {d:"2026-12-16",t:"Exam",s:"Python",title:"Python end-term exam",where:"See exam schedule",bring:["Admit card / ID"]},
+ {d:"2026-12-18",t:"Exam",s:"Web Dev",title:"Web Dev end-term exam",where:"See exam schedule",bring:["Admit card / ID"]},
+ {d:"2026-12-22",t:"Exam",s:"Digital Design",title:"Digital Design end-term exam",where:"See exam schedule",bring:["Admit card / ID"]},
+ {d:"2026-12-24",t:"Exam",s:"Environmental",title:"Environmental Studies end-term exam",where:"See exam schedule",bring:["Admit card / ID"]}
+];
+const subjects=["All",...new Set(items.map(i=>i.s))];
+let active="All";
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+const day=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{weekday:"short"});
+function render(){
+  const today=new Date();today.setHours(0,0,0,0);
+  document.getElementById("filters").innerHTML=subjects.map(s=>`<button aria-pressed="${s===active}" data-s="${esc(s)}">${esc(s)}</button>`).join("");
+  document.getElementById("list").innerHTML=items.filter(i=>active==="All"||i.s===active).map(i=>{
+    const last=new Date((i.end||i.d)+"T00:00");
+    const days=Math.round((new Date(i.d+"T00:00")-today)/864e5);
+    const past=last<today;
+    const cls=past?"past":days<=2?"soon":days<=7?"week":"later";
+    const label=past?"Done":days<=0?"Today / ongoing":days===1?"Tomorrow":`In ${days} days`;
+    return `<article class="item ${cls}">
+      <div class="when"><b>${fmt(i.d)}${i.end?"–"+fmt(i.end):""}</b><span>${day(i.d)} · ${esc(i.t)}</span><br><span class="count">${label}</span></div>
+      <div><span class="tag">${esc(i.s)}</span><h3>${esc(i.title)}</h3><p class="meta">${esc(i.where)}</p>
+      <ul>${i.bring.map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div></article>`;
+  }).join("");
+}
+document.getElementById("filters").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;active=b.dataset.s;render();});
+render();
+}
+</script>
+</body>
+</html>
